@@ -38,8 +38,15 @@ jobs:
 
       - name: Build for GitHub Pages
         env:
-          VITE_BASE: /${{ github.event.repository.name }}/
-        run: npm run build
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          if [[ "$REPO_NAME" == *.github.io ]]; then
+            VITE_BASE="/"
+          else
+            VITE_BASE="/${REPO_NAME}/"
+          fi
+          echo "Building with VITE_BASE=$VITE_BASE"
+          VITE_BASE="$VITE_BASE" npm run build
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
