@@ -1,0 +1,99 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #F4F4F2;
+  --surface: #FFFFFF;
+  --surface-muted: #EAEAE6;
+  --border: #D9D9D3;
+  --border-strong: #C2C2BA;
+  --fg: #141517;
+  --fg-muted: #5A606A;
+  --fg-subtle: #787F8A;
+  --accent: #B45309;
+  --accent-hover: #92400E;
+  --accent-soft: #FEF3C7;
+  --accent-fg: #FFFFFF;
+  --done: #15803D;
+  --done-soft: #DCFCE7;
+  --done-fg: #FFFFFF;
+  --warn: #B91C1C;
+  --warn-soft: #FEE2E2;
+}
+
+.dark {
+  --bg: #111214;
+  --surface: #191B1F;
+  --surface-muted: #22252B;
+  --border: #2A2E36;
+  --border-strong: #3C424D;
+  --fg: #F2F3F5;
+  --fg-muted: #9BA2AE;
+  --fg-subtle: #727986;
+  --accent: #F59E0B;
+  --accent-hover: #FBBF24;
+  --accent-soft: #2E2210;
+  --accent-fg: #111214;
+  --done: #22C55E;
+  --done-soft: #10261A;
+  --done-fg: #0B1910;
+  --warn: #F87171;
+  --warn-soft: #2B1717;
+}
+
+@layer base {
+  html {
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg);
+    color: var(--fg);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--fg);
+    margin: 0;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+}
+
+.font-display {
+  font-family: 'Barlow Condensed', 'DM Sans', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono-num {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Clean touch target & focus states */
+button, a, input, select, textarea {
+  touch-action: manipulation;
+}
+
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

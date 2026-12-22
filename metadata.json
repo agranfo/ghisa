@@ -1,0 +1,6 @@
+{
+  "name": "Ghisa",
+  "description": "Diario di allenamento offline per smartphone con import scheda .docx/.pdf, calcolo percentuali sui massimali SBD e calendario sedute.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
