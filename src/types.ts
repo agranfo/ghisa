@@ -83,7 +83,7 @@ export interface LoggedSet {
   repsLabel: string;
   percent?: number;
   targetKg?: number;
-  actualKg?: number;
+  actualKg?: number | null;
   percentRef?: '1rm' | 'topset';
   rpe?: string;
   groupLabel?: string;
@@ -118,6 +118,7 @@ export interface WorkoutSession {
   startedAt: string;
   completedAt?: string;
   status: 'in_progress' | 'completed';
+  skipped?: boolean;
   exercises: LoggedExercise[];
   sessionNote?: string;
 }

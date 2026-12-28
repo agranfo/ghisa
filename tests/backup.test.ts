@@ -175,6 +175,34 @@ describe('esportazione e importazione backup JSON', () => {
         }),
       /peso non valido/
     );
+    assert.doesNotThrow(() =>
+      validateBackupPayload({
+        app: 'ghisa',
+        version: 1,
+        programs: [],
+        sessions: [
+          {
+            id: 's_skip',
+            date: '2026-03-02',
+            day: 2,
+            week: 1,
+            status: 'completed',
+            skipped: true,
+            exercises: [
+              {
+                exerciseId: 'e1',
+                name: 'Test',
+                lift: 'squat',
+                rawScheme: '3×5',
+                notes: '',
+                sets: [{ id: 'set1', completed: false, repsLabel: '5', actualKg: null }],
+              },
+            ],
+          },
+        ],
+        maxes: [],
+      })
+    );
   });
 
   it('riepiloga correttamente i contenuti del backup e segnala file vuoto', () => {

@@ -187,7 +187,11 @@ function validateSetRecord(item: unknown, sessionLabel: string, exIdx: number, s
       `Struttura backup non valida: campo "repsLabel" mancante o errato nella serie #${setIdx + 1} (${sessionLabel}).`
     );
   }
-  if (item.actualKg !== undefined && (typeof item.actualKg !== 'number' || !Number.isFinite(item.actualKg))) {
+  if (
+    item.actualKg !== undefined &&
+    item.actualKg !== null &&
+    (typeof item.actualKg !== 'number' || !Number.isFinite(item.actualKg))
+  ) {
     throw new Error(
       `Struttura backup non valida: peso effettivo non numerico nella serie #${setIdx + 1} (${sessionLabel}).`
     );
@@ -249,6 +253,9 @@ function validateSessionRecord(item: unknown, idx: number): void {
   }
   if (item.status !== 'in_progress' && item.status !== 'completed') {
     throw new Error(`Struttura backup non valida: stato non valido nella ${label}.`);
+  }
+  if (item.skipped !== undefined && typeof item.skipped !== 'boolean') {
+    throw new Error(`Struttura backup non valida: campo "skipped" non valido nella ${label}.`);
   }
   if (!Array.isArray(item.exercises)) {
     throw new Error(`Struttura backup non valida: elenco esercizi mancante nella ${label}.`);

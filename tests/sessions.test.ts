@@ -6,6 +6,7 @@ import {
   findDraftForSlot,
   findLastTopSetInScope,
   isSameActiveSlot,
+  markSessionAsSkippedWithNullWeights,
   recalculateDraftTargets,
 } from '../src/utils/sessions.ts';
 import { computeRemainingSeconds, formatRestTime } from '../src/utils/restTimer.ts';
@@ -250,5 +251,49 @@ describe('estrazione recupero esplicito e calcolo timer su orario di fine', () =
     assert.equal(computeRemainingSeconds(endAt, start + 130_000), 0);
     assert.equal(formatRestTime(120), '2:00');
     assert.equal(formatRestTime(75), '1:15');
+  });
+});
+
+describe('seduta non svolta segnata come fatta con pesi null', () => {
+  it('imposta status completed, skipped true e actualKg null su tutte le serie', () => {
+    const draft = makeDraft();
+    const skipped = markSessionAsSkippedWithNullWeights(draft, '2026-03-11T09:00:00.000Z');
+
+    assert.equal(skipped.status, 'completed');
+    assert.equal(skipped.skipped, true);
+    assert.equal(skipped.completedAt, '2026-03-11T09:00:00.000Z');
+    assert.equal(skipped.exercises[0].topSetKg, undefined);
+    assert.equal(skipped.exercises[0].sets[0].actualKg, null);
+    assert.equal(skipped.exercises[0].sets[1].actualKg, null);
+    assert.equal(skipped.exercises[0].sets[0].completed, false);
+  });
+
+  it('non viene usata dalla ricerca del top set di riferimento', () => {
+    const skipped = markSessionAsSkippedWithNullWeights(
+      makeDraft({
+        id: 'skip_1',
+        programId: 'prog_a',
+        week: 2,
+        exercises: [
+          {
+            exerciseId: 'ex_sq',
+            name: 'Squat variante A',
+            lift: 'squat',
+            rawScheme: '1×6@7',
+            notes: '',
+            topSetKg: 140,
+            sets: [{ id: 's1', completed: true, repsLabel: '6', rpe: '7', isTopSet: true, actualKg: 140 }],
+          },
+        ],
+      })
+    );
+    assert.equal(
+      findLastTopSetInScope([skipped], {
+        programId: 'prog_a',
+        name: 'Squat variante A',
+        currentWeek: 2,
+      }),
+      undefined
+    );
   });
 });

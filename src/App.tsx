@@ -1,5 +1,6 @@
 import { Suspense, lazy } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
 import { AppDataProvider } from './context/AppDataContext';
 import { OggiPage } from './pages/OggiPage';
@@ -24,20 +25,24 @@ function RouteFallback() {
 
 export default function App() {
   return (
-    <AppDataProvider>
-      <HashRouter>
-        <Layout>
-          <Suspense fallback={<RouteFallback />}>
-            <Routes>
-              <Route path="/" element={<OggiPage />} />
-              <Route path="/calendario" element={<CalendarioPage />} />
-              <Route path="/scheda" element={<SchedaPage />} />
-              <Route path="/massimali" element={<MassimaliPage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Suspense>
-        </Layout>
-      </HashRouter>
-    </AppDataProvider>
+    <ErrorBoundary>
+      <AppDataProvider>
+        <HashRouter>
+          <Layout>
+            <ErrorBoundary>
+              <Suspense fallback={<RouteFallback />}>
+                <Routes>
+                  <Route path="/" element={<OggiPage />} />
+                  <Route path="/calendario" element={<CalendarioPage />} />
+                  <Route path="/scheda" element={<SchedaPage />} />
+                  <Route path="/massimali" element={<MassimaliPage />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Suspense>
+            </ErrorBoundary>
+          </Layout>
+        </HashRouter>
+      </AppDataProvider>
+    </ErrorBoundary>
   );
 }

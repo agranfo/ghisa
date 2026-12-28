@@ -285,6 +285,7 @@ export function CalendarioPage() {
                     </span>
                     <span className="text-xs text-[var(--fg-muted)] tabular-nums">
                       · Sett. {ses.week}
+                      {ses.skipped ? ' · Non svolto (pesi null)' : ''}
                     </span>
                   </div>
                   {ses.programName && (
@@ -338,19 +339,21 @@ export function CalendarioPage() {
                           )}
                         </div>
                         <span className="font-mono-num shrink-0 text-xs text-[var(--fg-muted)]">
-                          {doneSets}/{ex.sets.length}
+                          {ses.skipped ? '—' : `${doneSets}/${ex.sets.length}`}
                         </span>
                       </div>
 
                       <div className="mt-0.5 text-xs text-[var(--fg-muted)] font-mono-num">
                         {formatStoredSchemeForDisplay(ex.rawScheme)}
-                        {actuals.length > 0
-                          ? ` · Pesi: ${actuals.map(formatKg).join(' / ')} kg`
-                          : uniqueTargets.length > 0
-                            ? ` · ${uniqueTargets.join(', ')}`
-                            : ex.topSetKg
-                              ? ` · Top set ${formatKg(ex.topSetKg)} kg`
-                              : ''}
+                        {ses.skipped
+                          ? ' · peso null'
+                          : actuals.length > 0
+                            ? ` · Pesi: ${actuals.map(formatKg).join(' / ')} kg`
+                            : uniqueTargets.length > 0
+                              ? ` · ${uniqueTargets.join(', ')}`
+                              : ex.topSetKg
+                                ? ` · Top set ${formatKg(ex.topSetKg)} kg`
+                                : ''}
                       </div>
 
                       {ex.notes.trim() && (

@@ -45,7 +45,7 @@ function triggerJsonDownload(json: string, prefix: string): void {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  window.setTimeout(() => URL.revokeObjectURL(url), 2500);
 }
 
 export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
@@ -77,8 +77,21 @@ export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
       setFeedback(null);
       setConfirmReset(false);
       setPendingImport(null);
+      return;
     }
-  }, [open]);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, onClose]);
 
   if (!open) return null;
 

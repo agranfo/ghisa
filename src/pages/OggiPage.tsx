@@ -42,7 +42,7 @@ function buildWeightInputMap(draft: WorkoutSession | undefined): Record<string, 
   if (!draft) return map;
   for (const ex of draft.exercises) {
     for (const s of ex.sets) {
-      if (s.actualKg !== undefined && s.actualKg > 0) {
+      if (typeof s.actualKg === 'number' && s.actualKg > 0) {
         map[s.id] = formatKg(s.actualKg);
       } else if (s.isTopSet && ex.topSetKg !== undefined && ex.topSetKg > 0) {
         map[s.id] = formatKg(ex.topSetKg);
@@ -79,11 +79,13 @@ export function OggiPage() {
     startOrSwitchSession,
     updateDraft,
     completeSession,
+    markDayAsSkipped,
     discardDraft,
     getPreviousWeekLogForExercise,
   } = useAppData();
 
   const [confirmComplete, setConfirmComplete] = useState(false);
+  const [confirmSkip, setConfirmSkip] = useState(false);
   const [completedBanner, setCompletedBanner] = useState<string | null>(null);
   const [customExName, setCustomExName] = useState('');
   const [showAddExercise, setShowAddExercise] = useState(false);
@@ -97,6 +99,7 @@ export function OggiPage() {
 
   const saveTimeoutRef = useRef<number | null>(null);
   const pendingDraftRef = useRef<WorkoutSession | null>(null);
+  const switchingRef = useRef(false);
   const [localDraft, setLocalDraft] = useState<WorkoutSession | undefined>(activeDraft);
 
   // Salva immediatamente eventuali modifiche in sospeso (usato su cambio giorno/settimana, unmount, background)
@@ -200,30 +203,79 @@ export function OggiPage() {
     }, 150);
   };
 
-  // Toccare il giorno già attivo non deve fare nulla; cambiando giorno si salva la bozza corrente e si riapre quella esistente (se presente).
+  // Toccare il giorno già attivo non deve fare nulla; protegge anche da doppi tap rapidi su IndexedDB.
   const handleSelectDay = async (day: DayNumber) => {
+    if (switchingRef.current) return;
     if (isSameActiveSlot(localDraft, activeProgram?.id, currentWeek, day)) {
       return;
     }
-    flushPendingSave();
-    const draft = await startOrSwitchSession(day, currentWeek);
-    setLocalDraft(draft);
-    setWeightInputs(buildWeightInputMap(draft));
-    setTopSetInputs(buildTopSetInputMap(draft));
-    setCompletedBanner(null);
-  };
-
-  const handleChangeWeek = async (week: number) => {
-    if (week === currentWeek) return;
-    flushPendingSave();
-    if (activeProgram) {
-      await setActiveWeek(activeProgram.id, week);
-    }
-    if (localDraft) {
-      const draft = await startOrSwitchSession(localDraft.day, week);
+    switchingRef.current = true;
+    try {
+      flushPendingSave();
+      const draft = await startOrSwitchSession(day, currentWeek);
       setLocalDraft(draft);
       setWeightInputs(buildWeightInputMap(draft));
       setTopSetInputs(buildTopSetInputMap(draft));
+      setCompletedBanner(null);
+      setConfirmComplete(false);
+      setConfirmSkip(false);
+    } finally {
+      switchingRef.current = false;
+    }
+  };
+
+  const handleChangeWeek = async (week: number) => {
+    if (switchingRef.current || week === currentWeek) return;
+    switchingRef.current = true;
+    try {
+      flushPendingSave();
+      if (activeProgram) {
+        await setActiveWeek(activeProgram.id, week);
+      }
+      if (localDraft) {
+        const draft = await startOrSwitchSession(localDraft.day, week);
+        setLocalDraft(draft);
+        setWeightInputs(buildWeightInputMap(draft));
+        setTopSetInputs(buildTopSetInputMap(draft));
+      }
+      setConfirmComplete(false);
+      setConfirmSkip(false);
+    } finally {
+      switchingRef.current = false;
+    }
+  };
+
+  const handleSkipAndMarkDone = async (day: DayNumber, week: number, draft?: WorkoutSession) => {
+    if (switchingRef.current) return;
+    switchingRef.current = true;
+    try {
+      if (saveTimeoutRef.current) {
+        window.clearTimeout(saveTimeoutRef.current);
+        saveTimeoutRef.current = null;
+      }
+      pendingDraftRef.current = null;
+      const outcome = await markDayAsSkipped(day, week, draft);
+      setLocalDraft(undefined);
+      setConfirmComplete(false);
+      setConfirmSkip(false);
+      setWeightInputs({});
+      setTopSetInputs({});
+
+      if (outcome.weekAdvancedTo) {
+        setCompletedBanner(
+          `Giorno ${day} segnato come fatto senza pesi (${formatDateIT(todayISO())}). Settimana completata: passaggio automatico alla settimana ${outcome.weekAdvancedTo}.`
+        );
+      } else if (outcome.programFinished) {
+        setCompletedBanner(
+          `Giorno ${day} segnato come fatto senza pesi (${formatDateIT(todayISO())}). Ultima settimana della scheda completata.`
+        );
+      } else {
+        setCompletedBanner(
+          `Giorno ${day} segnato come fatto senza pesi (${formatDateIT(todayISO())}).`
+        );
+      }
+    } finally {
+      switchingRef.current = false;
     }
   };
 
@@ -594,6 +646,40 @@ export function OggiPage() {
             <span>Inizia Giorno {suggestedNextDay}</span>
             <ChevronRight className="h-5 w-5" />
           </button>
+
+          {!confirmSkip ? (
+            <button
+              type="button"
+              onClick={() => setConfirmSkip(true)}
+              className="mt-2.5 flex min-h-[42px] w-full items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 text-xs font-medium text-[var(--fg-muted)] hover:text-[var(--fg)]"
+            >
+              Non l&apos;ho fatto · segna come fatto (pesi null)
+            </button>
+          ) : (
+            <div className="mt-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg)] p-3.5">
+              <p className="text-xs leading-relaxed text-[var(--fg)]">
+                Segnare <strong>Giorno {suggestedNextDay}</strong> come fatto nel calendario di oggi con tutti i pesi impostati a <code>null</code>? Non altera storico né grafici e conta per avanzare di settimana.
+              </p>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmSkip(false)}
+                  className="min-h-[40px] rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-medium text-[var(--fg)]"
+                >
+                  Annulla
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handleSkipAndMarkDone(suggestedNextDay, activeProgram.activeWeek)
+                  }
+                  className="min-h-[40px] rounded-lg bg-[var(--done)] text-xs font-semibold text-[var(--done-fg)]"
+                >
+                  Conferma
+                </button>
+              </div>
+            </div>
+          )}
         </section>
       )}
 
@@ -965,6 +1051,43 @@ export function OggiPage() {
               </div>
             )}
 
+            {!confirmSkip ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmComplete(false);
+                  setConfirmSkip(true);
+                }}
+                className="flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-medium text-[var(--fg-muted)] hover:text-[var(--fg)]"
+              >
+                Non svolto · segna come fatto (pesi null)
+              </button>
+            ) : (
+              <div className="rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] p-4">
+                <p className="text-xs leading-relaxed text-[var(--fg)]">
+                  Segnare <strong>Giorno {localDraft.day}</strong> come completato con tutti i pesi impostati a <code>null</code>? Non altera storico né grafici e conta per avanzare di settimana.
+                </p>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmSkip(false)}
+                    className="min-h-[42px] rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-xs font-medium text-[var(--fg)]"
+                  >
+                    Annulla
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleSkipAndMarkDone(localDraft.day, localDraft.week, localDraft)
+                    }
+                    className="min-h-[42px] rounded-lg bg-[var(--done)] text-xs font-semibold text-[var(--done-fg)]"
+                  >
+                    Conferma
+                  </button>
+                </div>
+              </div>
+            )}
+
             <button
               type="button"
               onClick={() => {
@@ -976,6 +1099,7 @@ export function OggiPage() {
                 void discardDraft(localDraft.id);
                 setLocalDraft(undefined);
                 setConfirmComplete(false);
+                setConfirmSkip(false);
                 setWeightInputs({});
                 setTopSetInputs({});
               }}

@@ -32,6 +32,7 @@ import {
   extractTopSetDetails,
   findDraftForSlot,
   findLastTopSetInScope,
+  markSessionAsSkippedWithNullWeights,
   recalculateDraftTargets,
 } from '../utils/sessions';
 import {
@@ -103,6 +104,11 @@ interface AppDataContextValue {
   clearActiveDraftSelection: () => void;
   updateDraft: (session: WorkoutSession) => Promise<void>;
   completeSession: (session: WorkoutSession) => Promise<CompleteSessionResult>;
+  markDayAsSkipped: (
+    day: DayNumber,
+    week: number,
+    existingDraft?: WorkoutSession
+  ) => Promise<CompleteSessionResult>;
   discardDraft: (id: string) => Promise<void>;
   savePastSession: (session: WorkoutSession) => Promise<void>;
   removeSession: (id: string) => Promise<void>;
@@ -669,6 +675,38 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     [updateSettings]
   );
 
+  const markDayAsSkipped = useCallback(
+    async (
+      day: DayNumber,
+      week: number,
+      existingDraft?: WorkoutSession
+    ): Promise<CompleteSessionResult> => {
+      const targetProgram =
+        programsRef.current.find((p) => p.id === settingsRef.current.activeProgramId) ??
+        programsRef.current[0];
+
+      const baseSession: WorkoutSession =
+        existingDraft ??
+        findDraftForSlot(sessionsRef.current, targetProgram?.id, week, day) ?? {
+          id: createId('ses'),
+          date: todayISO(),
+          day,
+          week,
+          programId: targetProgram?.id,
+          programName: targetProgram?.name,
+          startedAt: new Date().toISOString(),
+          status: 'in_progress',
+          exercises: targetProgram
+            ? buildExercisesForDay(targetProgram, day, week, todayISO())
+            : [],
+        };
+
+      const skipped = markSessionAsSkippedWithNullWeights(baseSession);
+      return completeSession(skipped);
+    },
+    [buildExercisesForDay, completeSession]
+  );
+
   const discardDraft = useCallback(async (id: string) => {
     await deleteSession(id);
     const nextSessions = sessionsRef.current.filter((s) => s.id !== id);
@@ -751,7 +789,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       const targetFull = normalizeVariantKey(name, variant);
       const targetBase = normalizeVariantKey(name);
       const completed = sessions.filter(
-        (s) => s.status === 'completed' && s.id !== excludeSessionId && s.day === day
+        (s) =>
+          s.status === 'completed' &&
+          !s.skipped &&
+          s.id !== excludeSessionId &&
+          s.day === day
       );
 
       const findIn = (predicate: (s: WorkoutSession) => boolean): PreviousExerciseLog | undefined => {
@@ -772,7 +814,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             week: s.week,
             notes: found.notes.trim(),
             topSetKg: topSet?.weightKg,
-            setWeights: found.sets.map((st) => st.actualKg),
+            setWeights: found.sets.map((st) => (typeof st.actualKg === 'number' ? st.actualKg : undefined)),
             summary,
           };
         }
@@ -793,7 +835,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     const groups = new Map<string, ExerciseHistoryGroup>();
 
     for (const s of sessions) {
-      if (s.status !== 'completed') continue;
+      if (s.status !== 'completed' || s.skipped) continue;
       for (const ex of s.exercises) {
         const actuals = ex.sets
           .map((st) => st.actualKg)
@@ -899,6 +941,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     clearActiveDraftSelection,
     updateDraft,
     completeSession,
+    markDayAsSkipped,
     discardDraft,
     savePastSession,
     removeSession,

@@ -2,13 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   CalendarDays,
-  Download,
   Dumbbell,
   FileSpreadsheet,
   Settings,
   SlidersHorizontal,
   WifiOff,
-  X,
 } from 'lucide-react';
 import { SettingsSheet } from './SettingsSheet';
 
@@ -22,29 +20,7 @@ const NAV_ITEMS = [
 export function Layout({ children }: { children: React.ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
-  const [showZipBar, setShowZipBar] = useState(true);
-  const [zipStatus, setZipStatus] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
   const location = useLocation();
-
-  const handleDownloadZip = async () => {
-    setZipStatus('loading');
-    try {
-      const res = await fetch('./ghisa-audit.zip');
-      if (!res.ok) throw new Error('File non trovato');
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'ghisa-audit.zip';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setZipStatus('done');
-    } catch {
-      setZipStatus('error');
-    }
-  };
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -116,35 +92,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Contenuto principale */}
       <main className="mx-auto max-w-4xl px-4 pb-24 pt-4 sm:px-6 sm:pb-12 sm:pt-6">
-        {showZipBar && (
-          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-[var(--accent)] bg-[var(--accent-soft)] px-3.5 py-2.5">
-            <button
-              type="button"
-              onClick={() => void handleDownloadZip()}
-              disabled={zipStatus === 'loading'}
-              className="flex min-h-[40px] flex-1 items-center gap-2 text-left text-sm font-semibold text-[var(--fg)]"
-            >
-              <Download className="h-4 w-4 shrink-0 text-[var(--accent)]" />
-              <span>
-                {zipStatus === 'loading'
-                  ? 'Preparazione ghisa-audit.zip...'
-                  : zipStatus === 'done'
-                    ? 'Download avviato: ghisa-audit.zip (clicca per ripetere)'
-                    : zipStatus === 'error'
-                      ? 'Errore download — riprova'
-                      : 'Scarica ghisa-audit.zip (38 file · 102 KB)'}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowZipBar(false)}
-              className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg text-[var(--fg-muted)] hover:text-[var(--fg)]"
-              aria-label="Chiudi barra download"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        )}
         {children}
       </main>
 

@@ -60,9 +60,12 @@ export interface FoundTopSetInfo {
  */
 export function extractTopSetDetails(ex: LoggedExercise): { weightKg: number; label: string } | undefined {
   const rpeSet = ex.sets.find(
-    (s) => (s.isTopSet || (Boolean(s.rpe) && s.percent === undefined)) && s.actualKg !== undefined && s.actualKg > 0
+    (s) =>
+      (s.isTopSet || (Boolean(s.rpe) && s.percent === undefined)) &&
+      typeof s.actualKg === 'number' &&
+      s.actualKg > 0
   );
-  if (rpeSet && rpeSet.actualKg !== undefined) {
+  if (rpeSet && typeof rpeSet.actualKg === 'number') {
     const label =
       rpeSet.repsLabel && rpeSet.repsLabel !== '—' && rpeSet.rpe
         ? `${rpeSet.repsLabel}@${rpeSet.rpe}`
@@ -99,7 +102,7 @@ export function findLastTopSetInScope(
   const targetKey = normalizeVariantKey(params.name, params.variant);
   const candidates = sessions
     .filter((s) => {
-      if (s.status !== 'completed') return false;
+      if (s.status !== 'completed' || s.skipped) return false;
       if (params.excludeSessionId && s.id === params.excludeSessionId) return false;
       if (params.programId !== undefined) {
         if (s.programId !== params.programId) return false;
@@ -235,4 +238,31 @@ export function extractRestSecondsFromText(text: string | undefined): number | u
     }
   }
   return undefined;
+}
+
+/**
+ * Converte una seduta in completata ("saltata / non svolta") impostando
+ * esplicitamente actualKg a null su tutte le serie senza toccare le sedute già salvate.
+ */
+export function markSessionAsSkippedWithNullWeights(
+  session: WorkoutSession,
+  completedAt = new Date().toISOString()
+): WorkoutSession {
+  return {
+    ...session,
+    status: 'completed',
+    skipped: true,
+    completedAt,
+    sessionNote: session.sessionNote?.trim() || 'Allenamento non svolto (segnato come fatto)',
+    exercises: session.exercises.map((ex) => ({
+      ...ex,
+      topSetKg: undefined,
+      topSetSource: undefined,
+      sets: ex.sets.map((s) => ({
+        ...s,
+        completed: false,
+        actualKg: null,
+      })),
+    })),
+  };
 }

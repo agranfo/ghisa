@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { PerformanceChartPoint } from '../utils/charts';
 import { formatDateIT } from '../utils/dates';
 import { formatKg } from '../utils/weights';
@@ -17,6 +18,8 @@ export function PerformanceChart({
   emptyText = 'Inserisci almeno 2 rilevazioni per vedere il grafico.',
   ariaLabel,
 }: PerformanceChartProps) {
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+
   if (points.length < 2) {
     return (
       <div className="rounded-lg border border-dashed border-[var(--border)] px-3 py-4 text-center text-xs text-[var(--fg-muted)]">
@@ -24,6 +27,10 @@ export function PerformanceChart({
       </div>
     );
   }
+
+  const activeIdx =
+    selectedIdx !== null && selectedIdx < points.length ? selectedIdx : null;
+  const activePoint = activeIdx !== null ? points[activeIdx] : null;
 
   const values = points.map((p) => p.value);
   const rawMin = Math.min(...values);
@@ -62,10 +69,20 @@ export function PerformanceChart({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-[var(--fg-muted)] tabular-nums">
-        <span>
-          Da <strong className="font-semibold text-[var(--fg)]">{formatKg(first.value)}</strong> a{' '}
-          <strong className="font-semibold text-[var(--fg)]">{formatKg(last.value)} {unit}</strong>
-        </span>
+        {activePoint ? (
+          <span className="font-medium text-[var(--fg)]">
+            {formatDateIT(activePoint.date)} ·{' '}
+            <strong className="font-semibold text-[var(--accent)]">
+              {formatKg(activePoint.value)} {unit}
+            </strong>
+            {activePoint.label ? ` · ${activePoint.label}` : ''}
+          </span>
+        ) : (
+          <span>
+            Da <strong className="font-semibold text-[var(--fg)]">{formatKg(first.value)}</strong> a{' '}
+            <strong className="font-semibold text-[var(--fg)]">{formatKg(last.value)} {unit}</strong>
+          </span>
+        )}
         <span
           className={`font-mono-num font-semibold ${
             diff > 0 ? 'text-[var(--done)]' : 'text-[var(--fg-muted)]'
@@ -104,23 +121,31 @@ export function PerformanceChart({
         />
 
         {coords.map((c, i) => {
+          const isSelected = activeIdx === i;
           const isLast = i === coords.length - 1;
           return (
-            <circle
+            <g
               key={`${c.point.date}-${i}`}
-              cx={c.x}
-              cy={c.y}
-              r={isLast ? 4 : 3}
-              fill={isLast ? 'var(--accent)' : 'var(--surface)'}
-              stroke="var(--accent)"
-              strokeWidth={2}
+              className="cursor-pointer"
+              onClick={() => setSelectedIdx((prev) => (prev === i ? null : i))}
             >
-              <title>
-                {`${formatDateIT(c.point.date)}: ${formatKg(c.point.value)} ${unit}${
-                  c.point.label ? ` (${c.point.label})` : ''
-                }`}
-              </title>
-            </circle>
+              {/* Area touch ampia per smartphone */}
+              <circle cx={c.x} cy={c.y} r={14} fill="transparent" />
+              <circle
+                cx={c.x}
+                cy={c.y}
+                r={isSelected ? 5.5 : isLast ? 4 : 3}
+                fill={isSelected || isLast ? 'var(--accent)' : 'var(--surface)'}
+                stroke="var(--accent)"
+                strokeWidth={2}
+              >
+                <title>
+                  {`${formatDateIT(c.point.date)}: ${formatKg(c.point.value)} ${unit}${
+                    c.point.label ? ` (${c.point.label})` : ''
+                  }`}
+                </title>
+              </circle>
+            </g>
           );
         })}
 
