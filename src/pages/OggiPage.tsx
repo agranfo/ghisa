@@ -360,30 +360,6 @@ export function OggiPage() {
     setShowAddExercise(false);
   };
 
-  const handleAddSetRow = (exIdx: number) => {
-    if (!localDraft) return;
-    const exercises = localDraft.exercises.map((ex, i) => {
-      if (i !== exIdx) return ex;
-      const last = ex.sets[ex.sets.length - 1];
-      return {
-        ...ex,
-        sets: [
-          ...ex.sets,
-          {
-            id: createId('lset'),
-            completed: false,
-            repsLabel: last?.repsLabel ?? '—',
-            percent: last?.percent,
-            targetKg: last?.targetKg,
-            percentRef: last?.percentRef,
-            rpe: last?.rpe,
-          },
-        ],
-      };
-    });
-    scheduleSave({ ...localDraft, exercises });
-  };
-
   const handleComplete = async () => {
     if (!localDraft) return;
     if (saveTimeoutRef.current) {
@@ -635,8 +611,6 @@ export function OggiPage() {
                 {activeProgram ? ` / ${activeProgram.totalWeeks}` : ''}
                 {' · '}
                 {progress.done}/{progress.total} serie completate
-                {' · '}
-                Salvataggio automatico
               </div>
             </div>
           </div>
@@ -769,7 +743,7 @@ export function OggiPage() {
                           placeholder="kg"
                           onChange={(e) => handleManualTopSetChange(exIdx, e.target.value)}
                           aria-label={`Peso top set di riferimento per ${ex.name} in kg`}
-                          className="font-mono-num min-h-[38px] w-[72px] rounded-md border border-[var(--accent)] bg-[var(--bg)] px-2 text-right text-sm font-semibold tabular-nums text-[var(--fg)] placeholder:text-[var(--fg-subtle)]"
+                          className="font-mono-num min-h-[40px] w-[76px] rounded-md border border-[var(--accent)] bg-[var(--bg)] px-2 text-right text-base font-semibold tabular-nums text-[var(--fg)] placeholder:text-[var(--fg-subtle)] sm:text-sm"
                         />
                         <span className="text-[11px] font-medium text-[var(--fg-muted)]">kg</span>
                       </div>
@@ -805,7 +779,7 @@ export function OggiPage() {
                       return (
                         <div
                           key={s.id}
-                          className={`flex min-h-[56px] w-full items-center justify-between gap-2 rounded-xl border px-3 transition-colors ${
+                          className={`flex min-h-[56px] w-full items-center justify-between gap-2 rounded-xl border px-2.5 transition-colors sm:px-3 ${
                             s.completed
                               ? 'border-[var(--done)] bg-[var(--done-soft)]'
                               : 'border-[var(--border)] bg-[var(--surface)]'
@@ -815,7 +789,7 @@ export function OggiPage() {
                           <button
                             type="button"
                             onClick={() => handleToggleSet(exIdx, sIdx)}
-                            className="flex min-h-[48px] min-w-0 flex-1 items-center gap-3 text-left"
+                            className="flex min-h-[48px] min-w-0 flex-1 items-center gap-2 text-left sm:gap-3"
                             aria-pressed={s.completed}
                             aria-label={`Segna serie ${sIdx + 1} completata`}
                           >
@@ -828,17 +802,17 @@ export function OggiPage() {
                             >
                               {s.completed && <Check className="h-4 w-4" strokeWidth={3} />}
                             </span>
-                            <span className="font-mono-num w-5 text-xs font-semibold text-[var(--fg-muted)]">
+                            <span className="font-mono-num w-4 shrink-0 text-xs font-semibold text-[var(--fg-muted)] sm:w-5">
                               {sIdx + 1}
                             </span>
-                            <span className="font-display text-2xl font-bold leading-none text-[var(--fg)] tabular-nums">
+                            <span className="font-display whitespace-nowrap text-2xl font-bold leading-none text-[var(--fg)] tabular-nums">
                               {s.repsLabel}
-                              <span className="ml-1 font-sans text-xs font-normal text-[var(--fg-muted)]">
+                              <span className="ml-0.5 font-sans text-xs font-normal text-[var(--fg-muted)] sm:ml-1">
                                 {s.repsLabel === '—' ? '' : 'rip'}
                               </span>
                             </span>
                             {s.rpe && (
-                              <span className="font-mono-num text-xs font-semibold text-[var(--accent)]">
+                              <span className="font-mono-num shrink-0 text-xs font-semibold text-[var(--accent)]">
                                 @{s.rpe}
                               </span>
                             )}
@@ -847,8 +821,14 @@ export function OggiPage() {
                           {/* Area destra: eventuale percentuale + input peso kg inline */}
                           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                             {s.percent !== undefined && (
-                              <span className="font-mono-num whitespace-nowrap text-[11px] font-medium text-[var(--fg-muted)] tabular-nums sm:text-xs">
-                                {s.percent}%{s.targetKg !== undefined ? ` · ${formatKg(s.targetKg)}` : ''}
+                              <span className="font-mono-num flex flex-col items-end leading-tight text-[10px] font-medium text-[var(--fg-muted)] tabular-nums sm:flex-row sm:items-center sm:gap-1 sm:text-xs">
+                                <span>{s.percent}%</span>
+                                {s.targetKg !== undefined && (
+                                  <span className="whitespace-nowrap">
+                                    <span className="hidden sm:inline">· </span>
+                                    {formatKg(s.targetKg)}
+                                  </span>
+                                )}
                               </span>
                             )}
 
@@ -864,7 +844,7 @@ export function OggiPage() {
                                     ? `Peso top set ${ex.name} in kg`
                                     : `Peso serie ${sIdx + 1} ${ex.name} in kg`
                                 }
-                                className={`font-mono-num min-h-[42px] w-[62px] rounded-lg border px-2 text-right text-sm font-semibold tabular-nums text-[var(--fg)] placeholder:text-[var(--fg-subtle)] sm:w-[72px] ${
+                                className={`font-mono-num min-h-[42px] w-[66px] rounded-lg border px-2 text-right text-base font-semibold tabular-nums text-[var(--fg)] placeholder:text-[var(--fg-subtle)] sm:w-[74px] sm:text-sm ${
                                   isTopSetRow
                                     ? 'border-[var(--accent)] bg-[var(--bg)]'
                                     : 'border-[var(--border)] bg-[var(--bg)]'
@@ -880,34 +860,31 @@ export function OggiPage() {
                     })}
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleAddSetRow(exIdx)}
-                      className="flex min-h-[38px] items-center gap-1 text-xs font-medium text-[var(--fg-muted)] hover:text-[var(--fg)]"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      Aggiungi serie
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleStartRestTimer(ex)}
-                      className="flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--fg)] hover:border-[var(--accent)] tabular-nums"
-                    >
-                      <Timer className="h-3.5 w-3.5 text-[var(--accent)]" />
-                      <span>Recupero {formatRestTime(ex.restSec ?? settings.defaultRestSec)}</span>
-                    </button>
-                  </div>
-
-                  {/* Note libere (salvataggio automatico) */}
-                  <div className="mt-2">
+                  {/* Note libere + pulsante timer recupero allineati con pulizia */}
+                  <div className="mt-3 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor={`notes-${ex.exerciseId}-${exIdx}`}
+                        className="text-xs font-medium text-[var(--fg-muted)]"
+                      >
+                        Note
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => handleStartRestTimer(ex)}
+                        className="flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--fg)] hover:border-[var(--accent)] tabular-nums"
+                      >
+                        <Timer className="h-3.5 w-3.5 text-[var(--accent)]" />
+                        <span>Recupero {formatRestTime(ex.restSec ?? settings.defaultRestSec)}</span>
+                      </button>
+                    </div>
                     <textarea
+                      id={`notes-${ex.exerciseId}-${exIdx}`}
                       rows={2}
                       value={ex.notes}
                       onChange={(e) => handleNotesChange(exIdx, e.target.value)}
-                      placeholder="Note (facoltativo)"
-                      className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--fg)] placeholder:text-[var(--fg-subtle)]"
+                      placeholder="Annota carichi extra o sensazioni (facoltativo)"
+                      className="min-h-[52px] w-full resize-y rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-base leading-relaxed text-[var(--fg)] placeholder:text-[var(--fg-subtle)] sm:text-sm"
                     />
                   </div>
                 </article>
@@ -923,7 +900,7 @@ export function OggiPage() {
                 value={customExName}
                 onChange={(e) => setCustomExName(e.target.value)}
                 placeholder="Nome esercizio extra"
-                className="min-h-[48px] flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm text-[var(--fg)]"
+                className="min-h-[48px] flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-base text-[var(--fg)] sm:text-sm"
               />
               <button
                 type="button"

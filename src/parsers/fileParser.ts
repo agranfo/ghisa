@@ -1,10 +1,21 @@
-import mammoth from 'mammoth';
-import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { RawTableData } from '../types';
 import { createId } from '../utils/dates';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+type PdfJsModule = typeof import('pdfjs-dist');
+let pdfjsPromise: Promise<PdfJsModule> | null = null;
+
+async function loadPdfJs(): Promise<PdfJsModule> {
+  if (!pdfjsPromise) {
+    pdfjsPromise = Promise.all([
+      import('pdfjs-dist'),
+      import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+    ]).then(([lib, workerMod]) => {
+      lib.GlobalWorkerOptions.workerSrc = workerMod.default;
+      return lib;
+    });
+  }
+  return pdfjsPromise;
+}
 
 function normalizeCellText(text: string): string {
   return text
@@ -44,6 +55,8 @@ function extractCellLinesFromHtml(cell: HTMLTableCellElement): string {
  * Estrae tabelle reali da un file .docx usando mammoth.js lato client.
  */
 export async function extractTablesFromDocx(file: File): Promise<RawTableData[]> {
+  const mammothModule = await import('mammoth');
+  const mammoth = mammothModule.default ?? mammothModule;
   const arrayBuffer = await file.arrayBuffer();
   const result = await mammoth.convertToHtml({ arrayBuffer });
   const parser = new DOMParser();
@@ -190,7 +203,8 @@ function applyMatrix(m: Matrix, x: number, y: number): [number, number] {
  * tenendo conto dello stack CTM (transform/save/restore) e del formato constructPath di pdfjs-dist v6.
  */
 async function extractVectorGeometry(
-  page: pdfjsLib.PDFPageProxy,
+  pdfjsLib: PdfJsModule,
+  page: import('pdfjs-dist').PDFPageProxy,
   pageWidth: number,
   pageHeight: number
 ): Promise<{ hLines: { y: number; x1: number; x2: number }[]; vLines: { x: number; y1: number; y2: number }[]; fills: RectBox[] }> {
@@ -503,6 +517,7 @@ function buildFallbackTablesFromText(textItems: TextItemBox[], pageNumber: numbe
  * Estrae tabelle da un file .pdf interamente lato client con pdfjs-dist.
  */
 export async function extractTablesFromPdf(file: File): Promise<RawTableData[]> {
+  const pdfjsLib = await loadPdfJs();
   const arrayBuffer = await file.arrayBuffer();
   const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
   const pdf = await loadingTask.promise;
@@ -530,7 +545,7 @@ export async function extractTablesFromPdf(file: File): Promise<RawTableData[]> 
       });
     }
 
-    const { hLines, vLines, fills } = await extractVectorGeometry(page, viewport.width, viewport.height);
+    const { hLines, vLines, fills } = await extractVectorGeometry(pdfjsLib, page, viewport.width, viewport.height);
     const pageTables = buildTablesFromGeometry(textItems, hLines, vLines, fills, p);
     allTables.push(...pageTables);
   }

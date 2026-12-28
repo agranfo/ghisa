@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Search, Trash2 } from 'lucide-react';
+import { PerformanceChart } from '../components/PerformanceChart';
 import { useAppData } from '../context/AppDataContext';
 import type { CoreLift, LiftKey } from '../types';
+import { buildExerciseChartPoints, buildMaxChartPoints } from '../utils/charts';
 import { formatDateIT, todayISO } from '../utils/dates';
 import {
   formatKg,
@@ -42,6 +44,7 @@ export function MassimaliPage() {
   });
   const [savedLift, setSavedLift] = useState<CoreLift | null>(null);
   const [historyFilter, setHistoryFilter] = useState<'all' | CoreLift>('all');
+  const [chartLift, setChartLift] = useState<CoreLift>('squat');
   const [variantDraftKg, setVariantDraftKg] = useState<Record<string, string>>({});
   const [exerciseSearch, setExerciseSearch] = useState('');
   const [expandedExKey, setExpandedExKey] = useState<string | null>(null);
@@ -87,6 +90,11 @@ export function MassimaliPage() {
     if (historyFilter === 'all') return maxes;
     return maxes.filter((m) => m.lift === historyFilter);
   }, [maxes, historyFilter]);
+
+  const chartPoints = useMemo(
+    () => buildMaxChartPoints(maxes, chartLift),
+    [maxes, chartLift]
+  );
 
   const allExercisesHistory = useMemo(() => {
     const list = getAllExerciseHistory();
@@ -200,6 +208,39 @@ export function MassimaliPage() {
                 </div>
               );
             })}
+          </section>
+
+          {/* Grafico andamento reale SBD */}
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-2xl font-bold tracking-tight text-[var(--fg)]">
+                Andamento
+              </h2>
+              <div className="grid grid-cols-3 gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1">
+                {CORE_LIFTS.map((lift) => (
+                  <button
+                    key={lift}
+                    type="button"
+                    onClick={() => setChartLift(lift)}
+                    className={`min-h-[34px] rounded-md px-2.5 text-xs font-semibold transition-colors ${
+                      chartLift === lift
+                        ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                        : 'text-[var(--fg-muted)] hover:text-[var(--fg)]'
+                    }`}
+                  >
+                    {liftLabelIT(lift)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+              <PerformanceChart
+                points={chartPoints}
+                ariaLabel={`Andamento massimale ${liftLabelIT(chartLift)}`}
+                emptyText={`Inserisci almeno 2 massimali di ${liftLabelIT(chartLift)} per vedere l'andamento.`}
+              />
+            </div>
           </section>
 
           {/* Eccezioni per singola variante */}
@@ -402,30 +443,42 @@ export function MassimaliPage() {
                       </div>
                     </button>
 
-                    {isOpen && (
-                      <div className="mt-2 space-y-2 border-t border-[var(--border)] pt-2">
-                        {group.entries.map((entry) => (
-                          <div
-                            key={`${entry.sessionId}-${entry.date}`}
-                            className="flex items-start justify-between gap-3 py-1 text-xs"
-                          >
-                            <div className="min-w-0">
-                              <div className="font-medium text-[var(--fg)] tabular-nums">
-                                {formatDateIT(entry.date)} · G{entry.day} · Sett. {entry.week}
+                    {isOpen && (() => {
+                      const exPoints = buildExerciseChartPoints(group.entries);
+                      return (
+                        <div className="mt-2 space-y-3 border-t border-[var(--border)] pt-3">
+                          {exPoints.length >= 2 && (
+                            <PerformanceChart
+                              points={exPoints}
+                              height={124}
+                              ariaLabel={`Andamento carichi ${group.name}`}
+                            />
+                          )}
+                          <div className="space-y-2">
+                            {group.entries.map((entry) => (
+                              <div
+                                key={`${entry.sessionId}-${entry.date}`}
+                                className="flex items-start justify-between gap-3 py-1 text-xs"
+                              >
+                                <div className="min-w-0">
+                                  <div className="font-medium text-[var(--fg)] tabular-nums">
+                                    {formatDateIT(entry.date)} · G{entry.day} · Sett. {entry.week}
+                                  </div>
+                                  {entry.notes && (
+                                    <div className="mt-0.5 text-[var(--fg-muted)]">{entry.notes}</div>
+                                  )}
+                                </div>
+                                <div className="font-mono-num shrink-0 text-right font-semibold text-[var(--fg)]">
+                                  {entry.setWeights.length > 0
+                                    ? `${entry.setWeights.map(formatKg).join(' / ')} kg`
+                                    : '—'}
+                                </div>
                               </div>
-                              {entry.notes && (
-                                <div className="mt-0.5 text-[var(--fg-muted)]">{entry.notes}</div>
-                              )}
-                            </div>
-                            <div className="font-mono-num shrink-0 text-right font-semibold text-[var(--fg)]">
-                              {entry.setWeights.length > 0
-                                ? `${entry.setWeights.map(formatKg).join(' / ')} kg`
-                                : '—'}
-                            </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                    )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 );
               })}
